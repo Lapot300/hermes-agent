@@ -66,8 +66,8 @@ class HomeModel(WebhookModel):
 
 
 @pytest.mark.platforms('linux')
-@pytest.mark.parametrize('mode', ['profile', 'real'])
-def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch, mode):
+@pytest.mark.parametrize(('mode', 'signature'), [('profile', 'github'), ('real', 'bearer')])
+def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch, mode, signature):
     from gateway.webhooks.presentation import result_id
     from bots.live_delivery import read_delivery_result
 
@@ -97,7 +97,7 @@ def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch,
     cfg = {'model': model, 'gateway': {'multiplex_profiles': True},
         'platforms': {'webhook': {'enabled': True, 'extra': {'host': '127.0.0.1', 'port': port,
             'secret': 'owned-secret', 'routes': {'fixture': {'prompt': '{text}',
-            'deliver': 'bot-chat', 'profile': 'secondary'}}}}},
+            'deliver': 'bot-chat', 'profile': 'secondary', 'signature': signature}}}}},
         'auxiliary': auxiliary, 'terminal': {'cwd': str(workspace)},
         'streaming': {'enabled': False}, 'platform_toolsets': {'gui': [], 'webhook': ['terminal']}}
     (launch / 'config.yaml').write_text(json.dumps(cfg))
@@ -134,6 +134,9 @@ def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch,
                 body = json.dumps({'text': text}).encode()
                 headers = {'X-GitHub-Delivery': event, 'X-GitHub-Event': 'push',
                     'X-Hub-Signature-256': 'sha256=' + hmac.new(b'owned-secret', body, hashlib.sha256).hexdigest()}
+                if signature == 'bearer':
+                    headers.pop('X-Hub-Signature-256')
+                    headers['Authorization'] = 'Bearer ' + cfg['platforms']['webhook']['extra']['secret']
                 async with client.post(f'http://127.0.0.1:{port}/p/secondary/webhooks/fixture', data=body, headers=headers) as response:
                     assert response.status == 202, await response.text()
                 await async_wait_until(lambda: any(r['request_id'] == event and r['status'] == 'terminal' for r in rows(owner)),
