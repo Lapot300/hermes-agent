@@ -149,7 +149,7 @@ def test_update_keeps_an_invalid_pin_so_the_gateway_fails_closed(bad_pin):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("pin", ["github", "gitlab", "linear", "generic"])
+@pytest.mark.parametrize("pin", ["github", "gitlab", "linear", "generic", "bearer"])
 async def test_webhook_test_default_body_is_distinct_across_runs_and_route_edits(monkeypatch, pin):
     """Repeated ``hermes webhook test`` runs (and re-tests after editing the route) must each be
     admitted as a fresh delivery rather than returning 200 duplicate or 503 admission_conflict."""
