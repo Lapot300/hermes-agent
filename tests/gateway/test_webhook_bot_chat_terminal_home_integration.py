@@ -127,11 +127,13 @@ def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch,
             held = await rpc(ws, 'prompt.submit', session_id=sid, input_id='held', text='BLOCK_STARTED')
             assert 'result' in held, held
             assert await asyncio.to_thread(peer.blocked.wait, 30)
-            keys, target_rows = [], []
+            keys, target_rows, source_request_ids = [], [], []
             expected_home = owner / 'home' if mode == 'profile' else real
             observed = f'OBSERVED_HOME={expected_home}|HERMES_HOME={owner}|HERMES_REAL_HOME={real}|PWD={workspace}'
             for event, text in [('event-one', 'SOURCE_ONE'), ('event-two', 'SOURCE_TWO')]:
                 body = json.dumps({'text': text}).encode()
+                delivery_id = 'sha256:' + hashlib.sha256(body).hexdigest()
+                source_request_ids.append(delivery_id)
                 headers = {'X-GitHub-Delivery': event, 'X-GitHub-Event': 'push',
                     'X-Hub-Signature-256': 'sha256=' + hmac.new(b'owned-secret', body, hashlib.sha256).hexdigest()}
                 if signature == 'bearer':
@@ -139,9 +141,9 @@ def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch,
                     headers['Authorization'] = 'Bearer ' + cfg['platforms']['webhook']['extra']['secret']
                 async with client.post(f'http://127.0.0.1:{port}/p/secondary/webhooks/fixture', data=body, headers=headers) as response:
                     assert response.status == 202, await response.text()
-                await async_wait_until(lambda: any(r['request_id'] == event and r['status'] == 'terminal' for r in rows(owner)),
+                await async_wait_until(lambda: any(r['request_id'] == delivery_id and r['status'] == 'terminal' for r in rows(owner)),
                     timeout=40, what=event + ' source completion')
-                source, = [r for r in rows(owner) if r['request_id'] == event]
+                source, = [r for r in rows(owner) if r['request_id'] == delivery_id]
                 assert source['outcome'] == 'completed'
                 key = result_id(owner, source['admission_id'])
                 await async_wait_until(lambda: (read_delivery_result(owner, key) or {}).get('status') == 'queued',
@@ -177,7 +179,7 @@ def test_routed_terminal_home_is_delivered_in_native_fifo(tmp_path, monkeypatch,
             print('NATIVE_HOME_BOTCHAT_PROOF ' + json.dumps({
                 'mode': mode, 'observed_terminal': observed, 'target_session_id': sid,
                 'source_admissions': [r['admission_id'] for r in rows(owner)
-                    if r['request_id'] in ('event-one', 'event-two')],
+                    if r['request_id'] in source_request_ids],
                 'native_admissions': [r['admission_id'] for r in settled_rows],
                 'native_seq': [r['seq'] for r in settled_rows],
                 'delivery_ids': keys, 'states': [r['status'] for r in receipts],
