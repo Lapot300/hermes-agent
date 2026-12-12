@@ -41,7 +41,15 @@ export const zhHantOverrides = {
     labels: '標籤'
   },
   simplifiedAgents: simplifiedAgentsCopy['zh-hant'],
-  keybinds: { actions: { 'agents.new': '新增設定檔（設定檔頁面）', 'nav.back': '上一頁', 'nav.forward': '下一頁' } },
+  keybinds: {
+    actions: {
+      'agents.new': '新增設定檔（設定檔頁面）',
+      'nav.back': '上一頁',
+      'nav.forward': '下一頁',
+      'composer.voice': '開始 / 停止語音對話',
+      'composer.dictate': '開始 / 停止語音聽寫'
+    }
+  },
   gatewayGroupOpen: {
     opening: '正在開啟群組聊天…',
     lookupFailed: "無法在閘道上查找此群組，請重試。",
@@ -199,6 +207,15 @@ export const zhHantOverrides = {
   agents: zhHantCapabilities.agents,
   commandCenter: zhHantCommandCenter.commandCenter,
   messaging: zhHantCommandCenter.messaging,
+  webhooks: {
+    targetProfile: '目標設定檔',
+    executingProfile: '執行設定檔',
+    executionProfile: '執行設定檔',
+    botChatHint: '我會投遞到標準的本機 Bot Chat。即使使用僅投遞模式，接收方 Bot Chat 仍可能執行模型並產生費用。',
+    deliverOptions: {
+      'bot-chat': 'Bot Chat'
+    }
+  },
   profiles: zhHantCommandCenter.profiles,
   modelAssignment: {
     saveFailed: 'Hermes 未儲存該模型變更。',
