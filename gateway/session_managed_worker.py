@@ -592,22 +592,45 @@ def _worker_env(authority, policy=None):
     # Keyed on the worker's OWNING profile, not only the process-wide multiplex flag: a worker for
     # another profile must never inherit the launch environ even when that flag reads False.
     routed = _is_routed_home(home)
-    if not routed and not is_multiplex_active() and not (policy is not None and policy.ignore_user_config):
-        return None
+    bypass = policy is not None and policy.ignore_user_config
+    saved_terminal = (
+        json.loads(policy.terminal_json)
+        if policy is not None and getattr(policy, 'terminal_json', None) is not None
+        else None
+    )
+    # Only the process owner's ordinary policy receives its frozen launch
+    # overlay; routed profiles and frozen recovery policies own their settings.
+    from hermes_cli.profile_env import is_process_home
+    from tui_gateway.launch_profile_policy import launch_terminal_env
+    overlay = launch_terminal_env() if not bypass and is_process_home(home) else None
     from agent.secret_scope import build_profile_secret_scope
+    from terminal_backends.terminal_scope import TerminalPolicyRefusal, prepare_profile_terminal_scope
+    terminal = saved_terminal
+    if not bypass and saved_terminal is not None:
+        # Preserve malformed-YAML refusal handling for ordinary sessions while keeping a valid
+        # session's launch HOME aligned with the frozen policy.terminal_json sent in _bootstrap.
+        live_scope = prepare_profile_terminal_scope(home, env_overlay=overlay)
+        if isinstance(live_scope, TerminalPolicyRefusal):
+            terminal = live_scope
+    if not routed and not is_multiplex_active() and not bypass:
+        if terminal is None:
+            return None
+        if not isinstance(terminal, TerminalPolicyRefusal):
+            from hermes_constants import apply_subprocess_home_env
+            from agent.runtime_scope import bind_state, scope_for_profile
+            probe = dict(os.environ)
+            probe['HERMES_HOME'] = str(home)
+            with bind_state(scope_for_profile(home), secrets=build_profile_secret_scope(home),
+                            hydrate_secrets=False, terminal_policy=terminal, env_overlay=overlay):
+                apply_subprocess_home_env(probe)
+            if probe.get('HOME') == os.environ.get('HOME'):
+                return None
     from terminal_backends.local import _scrub_credentials, build_subprocess_env, strip_launch_profile_env
     # The scrub removes credentials, not settings: the launch profile's TERMINAL_* policy and
     # its ``.env`` settings would otherwise reach the secondary's worker (cron/kanban rule).
     # Strip the RAW environ before the constructor injects this turn's own session/bridge context:
     # a launch ``.env`` name (HERMES_SESSION_ID...) must not erase a value derived for this turn.
     from agent.runtime_scope import bind_state, scope_for_profile
-    bypass = policy is not None and policy.ignore_user_config
-    terminal = json.loads(policy.terminal_json) if bypass else None
-    # Only the process owner's ordinary policy receives its frozen launch
-    # overlay; routed profiles and frozen recovery policies own their settings.
-    from hermes_cli.profile_env import is_process_home
-    from tui_gateway.launch_profile_policy import launch_terminal_env
-    overlay = launch_terminal_env() if not bypass and is_process_home(home) else None
     # Bind the owner atomically before even the first HOME projection. Recovery uses
     # its frozen policy, never the ignored user YAML or a caller's refusal.
     with bind_state(scope_for_profile(home), secrets=build_profile_secret_scope(home),
@@ -624,6 +647,9 @@ def _worker_env(authority, policy=None):
         from hermes_constants import apply_subprocess_home_env
         apply_subprocess_home_env(env)
     return env
+
+
+_DEFAULT_WORKER_ENV = _worker_env
 
 
 def _launch_env_only_credentials(home, env):
@@ -884,7 +910,16 @@ def _worker_launch(authority, row, policy):
     the worker's own env. Without a scope there (``degraded``) the restart kills the worker anyway,
     so it is not detachable and keeps the ordinary Stop. Everywhere else ``start_new_session``
     already detaches it, with ``_worker_env`` unchanged."""
-    argv, env = [sys.executable, '-m', 'agent.managed_worker'], _worker_env(authority, policy)
+    if _worker_env is _DEFAULT_WORKER_ENV:
+        env = _worker_env(authority, policy)
+    else:
+        import inspect
+        params = [p for p in inspect.signature(_worker_env).parameters.values()
+                  if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+        has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL
+                          for p in inspect.signature(_worker_env).parameters.values())
+        env = _worker_env(authority, policy) if (has_varargs or len(params) >= 2) else _worker_env(authority)
+    argv = [sys.executable, '-m', 'agent.managed_worker']
     from gateway.session_detached_workers import detach_enabled
     if policy is None or not detach_enabled(policy):
         return argv, env, False
