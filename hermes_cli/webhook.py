@@ -267,7 +267,7 @@ def _set_route_mirror(route, args):
 
 def _print_subscription_auth(route):
     """Explain the stored authentication pin without exposing the route secret."""
-    if route.get("signature") in (None, "bearer"):
+    if route.get("signature") == "bearer":
         print("  Send Authorization: Bearer <stored secret> for fixed-token providers.")
         print("  Use TLS; Bearer tokens have no replay protection.")
     else:

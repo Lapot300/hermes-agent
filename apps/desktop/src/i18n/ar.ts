@@ -180,6 +180,11 @@ export const arOverrides = {
   commandCenter: arCommandCenter.commandCenter,
   messaging: arCommandCenter.messaging,
   webhooks: {
+    bearerHeader: 'ترويسة مصادقة Bearer',
+    bearerHeaderHint: 'استخدم TLS. يمكن إعادة استخدام الرمز إذا تم اعتراضه.',
+    signatureOptions: {
+      bearer: 'رمز Bearer (دون حماية من إعادة الإرسال)'
+    },
     targetProfile: 'الملف الشخصي المستهدف',
     executingProfile: 'الملف الشخصي المنفّذ',
     executionProfile: 'ملف التنفيذ الشخصي',

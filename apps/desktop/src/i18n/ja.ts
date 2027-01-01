@@ -2273,6 +2273,11 @@ export const jaOverrides = {
   },
 
   webhooks: {
+    bearerHeader: 'Bearer 認証ヘッダー',
+    bearerHeaderHint: 'TLS を使用してください。漏洩したトークンはリプレイされる可能性があります。',
+    signatureOptions: {
+      bearer: 'Bearer トークン（リプレイ保護なし）'
+    },
     targetProfile: '宛先プロファイル',
     executingProfile: '実行プロファイル',
     executionProfile: '実行プロファイル',

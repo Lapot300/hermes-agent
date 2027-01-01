@@ -251,6 +251,11 @@ export const zhHantOverrides = {
   commandCenter: zhHantCommandCenter.commandCenter,
   messaging: zhHantCommandCenter.messaging,
   webhooks: {
+    bearerHeader: 'Bearer 驗證標頭',
+    bearerHeaderHint: '請使用 TLS。遭攔截的權杖可能會被重放。',
+    signatureOptions: {
+      bearer: 'Bearer 權杖（無重放保護）'
+    },
     targetProfile: '目標設定檔',
     executingProfile: '執行設定檔',
     executionProfile: '執行設定檔',
